@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>다트 기록</title>
+<meta name="claude:search" content="오프라인 다트 경기 결과를 휴대폰에서 기록하는 점수판 앱입니다. 참가자를 정하고 경기마다 게임 이름, 개인전·팀전, 1위 상점과 꼴찌 벌점을 정해 순위를 누르고, 경기마다 주문한 술과 개수도 적으면 누적 점수와 현황, 점수 추이, 경기 기록이 쌓입니다. 끝나면 직접 넣은 총액이나 술 가격 합계를 벌점이 많은 사람이 더 내도록 나누는 정산표를 보여 줍니다. 다트판처럼 검정, 크림, 빨강, 초록으로 꾸몄습니다.">
+<meta name="theme-color" content="#151515">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="다트 기록">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%EB%8B%A4%ED%8A%B8%20%EA%B8%B0%EB%A1%9D%22%2C%22short_name%22%3A%22%EB%8B%A4%ED%8A%B8%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23151515%22%2C%22theme_color%22%3A%22%23151515%22%7D">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=Oswald:wght@500;700&display=swap">
+<style>
+:root{--bg:#f1e9d6;--card:#fffaf0;--ink:#151515;--mute:#6b6355;--line:#d9cdb2;--chip:#e7dcc3}
+@supports (color:light-dark(#000,#fff)){
+:root{color-scheme:light dark;
+--bg:light-dark(#f1e9d6,#101010);--card:light-dark(#fffaf0,#1c1c1c);--ink:light-dark(#151515,#f1e9d6);--mute:light-dark(#6b6355,#a39a88);
+--line:light-dark(#d9cdb2,#333);--red:#d42a2f;--green:#1d8a4b;--band:#151515;--bandink:#f1e9d6;--chip:light-dark(#e7dcc3,#272727)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+.num,h1,.big{font-family:Oswald,"IBM Plex Sans KR",sans-serif}
+header{background:var(--band);color:var(--bandink);padding:14px 16px 0;position:relative;overflow:hidden}
+header .top{display:flex;align-items:center;gap:12px;max-width:720px;margin:0 auto}
+header svg.board{width:44px;height:44px;flex:none}
+h1{font-size:28px;line-height:1.05;margin:0;letter-spacing:.5px;flex:1}
+h1 small{display:block;font:600 13px/1.4 "IBM Plex Sans KR",sans-serif;color:#bfb39a;letter-spacing:0}
+.tabs{display:flex;gap:4px;max-width:720px;margin:12px auto 0}
+.tabs button{flex:1;min-height:44px;border:0;background:transparent;color:#bfb39a;font-weight:600;border-bottom:3px solid transparent}
+.tabs button[aria-current=true]{color:#fff;border-bottom-color:var(--red)}
+main{max-width:720px;margin:0 auto;padding:16px 14px 120px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h2 .sub{font-weight:400;font-size:13px;color:var(--mute);margin-left:auto}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--chip);font-weight:600;cursor:pointer}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.ok{background:var(--green);border-color:var(--green);color:#fff}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.wide{width:100%}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--chip);font-weight:600;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--band);color:var(--bandink);border-color:var(--band)}
+:root[data-theme=dark] .chip[aria-pressed=true],:root:not([data-theme=light]) .chip[aria-pressed=true]{outline:2px solid var(--red)}
+label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px;font-weight:600}
+input[type=text],input[type=number],input[type=tel],textarea{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.pts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pts div{border-radius:10px;padding:8px 10px;border:1px solid var(--line)}
+.pts .g{border-color:var(--green)}.pts .r{border-color:var(--red)}
+.pts span{font-size:13px;font-weight:600}
+.pts .g span{color:var(--green)}.pts .r span{color:var(--red)}
+.pts input{border:0;background:transparent;padding:0;min-height:36px;font:700 24px Oswald,sans-serif}
+.pts .r .in{display:flex;align-items:center}.pts .r .in b{font:700 24px Oswald;color:var(--red)}
+.players{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.pl{position:relative;min-height:64px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:700;font-size:17px;cursor:pointer;text-align:start;padding:8px 12px 8px 54px}
+.pl .rk{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:700 17px Oswald;background:var(--chip);color:var(--mute)}
+.pl.on{border-color:var(--band)}
+.pl.first{border-color:var(--green)}.pl.first .rk{background:var(--green);color:#fff}
+.pl.last{border-color:var(--red)}.pl.last .rk{background:var(--red);color:#fff}
+.pl.mid .rk{background:var(--band);color:var(--bandink)}
+.pl small{display:block;font-weight:600;font-size:12px;color:var(--mute)}
+.teams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.team{border:2px solid var(--line);border-radius:12px;padding:10px;min-height:120px}
+.team.win{border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,transparent)}
+.team.lose{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,transparent)}
+.team h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.team h3 em{font-style:normal;font-size:13px}
+.team .win em{color:var(--green)}
+.tp{display:flex;gap:6px;flex-wrap:wrap}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.stand{width:100%;border-collapse:collapse}
+.stand th{font-size:12px;color:var(--mute);font-weight:600;text-align:end;padding:6px 4px;border-bottom:1px solid var(--line)}
+.stand th:nth-child(-n+2){text-align:start}
+.stand td{padding:10px 4px;border-bottom:1px solid var(--line);text-align:end;font-variant-numeric:tabular-nums}
+.stand td:nth-child(-n+2){text-align:start}
+.stand td.tot{font:700 22px Oswald}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+.hero div{border-radius:12px;padding:12px;background:var(--band);color:var(--bandink)}
+.hero span{font-size:12px;color:#bfb39a;font-weight:600}
+.hero b{display:block;font:700 26px/1.1 Oswald;overflow-wrap:anywhere}
+.hero i{font-style:normal;font-size:13px;color:#bfb39a}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.hist li:last-child{border-bottom:0}
+.hist .gn{font-weight:700}.hist .gm{color:var(--mute);font-size:12px}
+.pay{display:grid;gap:8px}
+.payrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.bar{height:10px;border-radius:5px;background:var(--chip);overflow:hidden;grid-column:1/-1}
+.bar i{display:block;height:100%;background:var(--red)}
+.payrow b{font:700 22px Oswald}
+.payrow .nm{font-weight:700}.payrow .nm small{font-weight:400;color:var(--mute);margin-left:6px}
+svg.trend{width:100%;height:220px;display:block}
+svg.trend text{font:12px "IBM Plex Sans KR",sans-serif;fill:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-top:6px}
+.sessions li{display:flex;align-items:center;gap:8px}
+.sessions li .t{flex:1}
+.sticky{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%);z-index:5}
+.sticky .in{max-width:720px;margin:0 auto;display:flex;gap:8px}
+.sticky .btn{flex:1;min-height:54px;font-size:17px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px;z-index:20}
+.modal[hidden]{display:none}
+.modal .box{background:var(--card);border-radius:14px;padding:18px;max-width:380px;width:100%}
+.modal p{margin:0 0 14px}
+.empty{color:var(--mute);text-align:center;padding:20px 0}
+.dk{display:grid;gap:8px}
+.dkrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:6px}
+.dkrow b{font-weight:700}.dkrow .c{font:700 22px Oswald;min-width:2ch;text-align:center}
+.dkrow .btn{min-width:44px;padding:0}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 7.5em auto;align-items:center;gap:8px}
+.prow input{min-height:40px}
+.prow .sum{font-variant-numeric:tabular-nums;min-width:6.5em;text-align:end;font-weight:600}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--band);color:var(--bandink);padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <svg class="board" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="#0b0b0b"/><circle cx="22" cy="22" r="17" fill="#d42a2f"/><circle cx="22" cy="22" r="15" fill="#f1e9d6"/><circle cx="22" cy="22" r="10" fill="#1d8a4b"/><circle cx="22" cy="22" r="8" fill="#f1e9d6"/><circle cx="22" cy="22" r="3.5" fill="#1d8a4b"/><circle cx="22" cy="22" r="1.6" fill="#d42a2f"/></svg>
+    <h1 id="title">다트 기록<small id="subtitle">경기 결과를 기록하고 정산해요</small></h1>
+    <button class="btn ghost" id="homeBtn" style="color:#f1e9d6;border-color:#444" hidden>목록</button>
+  </div>
+  <nav class="tabs" id="tabs" hidden>
+    <button data-tab="rec">기록</button>
+    <button data-tab="stat">현황·통계</button>
+    <button data-tab="pay">정산</button>
+  </nav>
+</header>
+<main id="app"><section id="boot"><h2>앱을 여는 중이에요</h2><p class="hint" style="margin:0">이 문구가 계속 보이면 지금 화면에서는 앱이 실행되지 않는 거예요. 파일 미리보기나 메신저 안에서는 앱이 돌아가지 않을 수 있어요. Chrome이나 Safari 같은 브라우저로 열어 주세요.</p></section></main>
+<div id="warn" hidden style="background:#d42a2f;color:#fff;padding:10px 14px;font-size:14px;text-align:center"></div>
+<div class="sticky" id="sticky" hidden><div class="in" id="stickyIn"></div></div>
+<div class="modal" id="modal" hidden><div class="box"><p id="mText"></p><div class="row" style="justify-content:flex-end"><button class="btn ghost" id="mNo">닫기</button><button class="btn pri" id="mYes">확인</button></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+// 정산: 총액 나눠 내기
+// weight = 1위 점수 - 내 점수, 꼴찌(누구든) 최대 60%, 초과분은 1위 제외 나머지가 가중치대로,
+// 아무도 못 받으면 그때만 1위들이 똑같이. 100원 단위로 맞춰 합계 = 총액.
+(function (g) {
+  function settle(scores, total, capRate) {
+    capRate = capRate == null ? 0.6 : capRate;
+    var n = scores.length;
+    total = Math.max(0, Math.round(Number(total) || 0));
+    if (!n) return [];
+    if (n === 1) return [total];
+    var top = Math.max.apply(null, scores);
+    var w = scores.map(function (s) { return top - s; });
+    var W = w.reduce(function (a, b) { return a + b; }, 0);
+    var amt;
+    if (W <= 0) {
+      amt = scores.map(function () { return total / n; });
+    } else {
+      var cap = total * capRate, fixed = scores.map(function () { return false; });
+      amt = w.map(function (x) { return total * x / W; });
+      for (var guard = 0; guard < 50; guard++) {
+        var excess = 0;
+        for (var i = 0; i < n; i++) {
+          if (!fixed[i] && amt[i] > cap + 1e-9) { excess += amt[i] - cap; amt[i] = cap; fixed[i] = true; }
+        }
+        if (excess <= 1e-9) break;
+        var pool = [], pw = 0;
+        for (i = 0; i < n; i++) if (!fixed[i] && w[i] > 0) { pool.push(i); pw += w[i]; }
+        if (pool.length) {
+          pool.forEach(function (j) { amt[j] += excess * w[j] / pw; });
+        } else {
+          var tops = [];
+          for (i = 0; i < n; i++) if (!fixed[i]) tops.push(i);
+          if (!tops.length) { for (i = 0; i < n; i++) tops.push(i); }
+          tops.forEach(function (j) { amt[j] += excess / tops.length; });
+        }
+      }
+    }
+    // 100원 단위 (큰 나머지 방식), 100원 미만 끝전은 가장 많이 내는 사람에게
+    var units = Math.floor(total / 100);
+    var raw = amt.map(function (a) { return a / 100; });
+    var fl = raw.map(function (r) { return Math.floor(r + 1e-9); });
+    var rem = units - fl.reduce(function (a, b) { return a + b; }, 0);
+    var idx = raw.map(function (r, i) { return i; }).sort(function (a, b) {
+      var d = (raw[b] - fl[b]) - (raw[a] - fl[a]);
+      return Math.abs(d) > 1e-9 ? d : raw[b] - raw[a];
+    });
+    for (var k = 0; k < rem && k < idx.length * 4; k++) fl[idx[k % idx.length]]++;
+    var out = fl.map(function (u) { return u * 100; });
+    var left = total - units * 100;
+    if (left) {
+      var cap2 = total * capRate, big = -1;
+      for (var m = 0; m < n; m++) if (out[m] > 0 && out[m] + left <= cap2 + 1e-9 && (big < 0 || out[m] > out[big])) big = m;
+      if (big < 0) { big = 0; for (m = 1; m < n; m++) if (out[m] > out[big]) big = m; }
+      out[big] += left;
+    }
+    return out;
+  }
+  g.settle = settle;
+  if (typeof module !== 'undefined' && module.exports) module.exports = settle;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+var __defProp = Object.defineProperty;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+{
+  let checkStorage2 = function() {
+    try {
+      localStorage.setItem(KEY + ".t", "1");
+      storageOk = localStorage.getItem(KEY + ".t") === "1";
+      localStorage.removeItem(KEY + ".t");
+    } catch (e) {
+      storageOk = false;
+    }
+    if (!storageOk) {
+      const w = $("warn");
+      w.textContent = "\uC774 \uD654\uBA74\uC5D0\uC11C\uB294 \uAE30\uB85D\uC774 \uC800\uC7A5\uB418\uC9C0 \uC54A\uC544\uC694. \uCC3D\uC744 \uB2EB\uC73C\uBA74 \uC0AC\uB77C\uC9C0\uB2C8 Chrome\uC774\uB098 Safari\uB85C \uC5F4\uC5B4 \uC8FC\uC138\uC694.";
+      w.hidden = false;
+    }
+  }, loadLocal2 = function() {
+    try {
+      const t = localStorage.getItem(KEY);
+      if (t) {
+        const d = JSON.parse(t);
+        if (d && Array.isArray(d.sessions)) data = d;
+      }
+    } catch (e) {
+    }
+  }, save2 = function(s) {
+    if (s) s.updatedAt = Date.now();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+    } catch (e) {
+    }
+    if (dbApi && dbUser) {
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(pushDb, 800);
+    }
+  }, markDirty2 = function(s) {
+    if (s) dirty.add(s.id);
+    save2(s);
+  }, knownDrinks2 = function() {
+    const set = new Set(DRINKS);
+    Object.keys(data.drinkPrices || {}).forEach((k) => set.add(k));
+    data.sessions.forEach((x) => x.games.forEach((g) => Object.keys(g.drinks || {}).forEach((k) => set.add(k))));
+    return [...set];
+  }, drinkTotals2 = function(s) {
+    const t = {};
+    s.games.forEach((g) => Object.entries(g.drinks || {}).forEach(([k, v]) => {
+      if (v > 0) t[k] = (t[k] || 0) + v;
+    }));
+    return t;
+  }, priceOf2 = function(s, name) {
+    var _a;
+    const v = (_a = (s.prices || {})[name]) != null ? _a : (data.drinkPrices || {})[name];
+    return v == null || v === "" ? null : Number(v);
+  }, drinkCost2 = function(s) {
+    const t = drinkTotals2(s);
+    let sum = 0, missing = [];
+    for (const [k, v] of Object.entries(t)) {
+      const pr = priceOf2(s, k);
+      if (pr == null) missing.push(k);
+      else sum += pr * v;
+    }
+    return { sum, missing, t };
+  }, totals2 = function(s) {
+    const t = {};
+    s.players.forEach((p) => t[p.id] = { pts: 0, g: 0, top: 0, bot: 0 });
+    s.games.forEach((g) => {
+      for (const [pid, v] of Object.entries(g.points)) {
+        if (!t[pid]) continue;
+        t[pid].pts += v;
+        t[pid].g++;
+        if (g.top.includes(pid)) t[pid].top++;
+        if (g.bot.includes(pid)) t[pid].bot++;
+      }
+    });
+    return t;
+  }, ranked2 = function(s) {
+    const t = totals2(s);
+    return s.players.map((p) => __spreadValues(__spreadValues({}, p), t[p.id])).sort((a, b) => b.pts - a.pts || b.top - a.top || a.bot - b.bot);
+  }, placeOf2 = function(list, i) {
+    let r = 1;
+    for (let k = 0; k < i; k++) if (list[k].pts !== list[i].pts) r = k + 2;
+    return r;
+  }, newForm2 = function(s, from) {
+    const last = s.games[s.games.length - 1];
+    const prevTeam = [...s.games].reverse().find((g) => g.mode === "team");
+    const n = s.players.length;
+    const teams = {};
+    s.players.forEach((p, i) => {
+      var _a;
+      return teams[p.id] = ((_a = prevTeam == null ? void 0 : prevTeam.teams) == null ? void 0 : _a[p.id]) || (i < Math.ceil(n / 2) ? "A" : "B");
+    });
+    const f = {
+      game: (last == null ? void 0 : last.name) || GAMES[0],
+      custom: "",
+      mode: (last == null ? void 0 : last.mode) === "team" && n >= 4 ? "team" : "solo",
+      first: last ? last.first : 1,
+      last: last ? last.last : 1,
+      order: [],
+      teams,
+      winner: null,
+      editing: null,
+      drinks: {},
+      newDrink: ""
+    };
+    if (from) {
+      Object.assign(f, { game: from.name, mode: from.mode, first: from.first, last: from.last, editing: from, drinks: __spreadValues({}, from.drinks || {}) });
+      if (from.mode === "solo") f.order = [...from.order];
+      else {
+        f.teams = __spreadValues({}, from.teams);
+        f.winner = from.winner;
+      }
+    }
+    if (!GAMES.includes(f.game)) {
+      f.custom = f.game;
+      f.game = "__custom";
+    }
+    return f;
+  }, gameName2 = function(f) {
+    return f.game === "__custom" ? f.custom.trim() || "\uC9C1\uC811 \uC785\uB825" : f.game;
+  }, canSave2 = function(s, f) {
+    if (f.mode === "solo") return f.order.length >= s.players.length - 1;
+    const a = s.players.filter((p) => f.teams[p.id] === "A").length;
+    return a > 0 && a < s.players.length && !!f.winner;
+  }, buildGame2 = function(s, f) {
+    var _a, _b;
+    const first = Math.abs(Number(f.first) || 0), last = Math.abs(Number(f.last) || 0);
+    const g = { id: ((_a = f.editing) == null ? void 0 : _a.id) || uid(), at: ((_b = f.editing) == null ? void 0 : _b.at) || Date.now(), name: gameName2(f), mode: f.mode, first, last, points: {}, top: [], bot: [] };
+    const dk = {};
+    Object.entries(f.drinks || {}).forEach(([k, v]) => {
+      if (v > 0) dk[k] = v;
+    });
+    if (Object.keys(dk).length) g.drinks = dk;
+    if (f.mode === "solo") {
+      const order = [...f.order];
+      s.players.forEach((p) => {
+        if (!order.includes(p.id)) order.push(p.id);
+      });
+      g.order = order;
+      order.forEach((pid, i) => {
+        g.points[pid] = i === 0 ? first : i === order.length - 1 ? -last : 0;
+      });
+      g.top = [order[0]];
+      g.bot = [order[order.length - 1]];
+    } else {
+      g.teams = __spreadValues({}, f.teams);
+      g.winner = f.winner;
+      s.players.forEach((p) => {
+        const win = f.teams[p.id] === f.winner;
+        g.points[p.id] = win ? first : -last;
+        (win ? g.top : g.bot).push(p.id);
+      });
+    }
+    return g;
+  }, render2 = function() {
+    const s = cur();
+    const app = $("app");
+    $("sticky").hidden = true;
+    if (view.screen === "setup") return renderSetup2(app);
+    if (view.screen !== "session" || !s) {
+      view.screen = "home";
+      return renderHome2(app);
+    }
+    $("homeBtn").hidden = false;
+    $("tabs").hidden = false;
+    $("title").firstChild.textContent = s.title;
+    $("subtitle").textContent = "".concat(s.players.length, "\uBA85 \xB7 ").concat(s.games.length, "\uACBD\uAE30").concat(s.finished ? " \xB7 \uC885\uB8CC\uB428" : "");
+    if (s.finished && view.tab === "rec") view.tab = "stat";
+    document.querySelectorAll("#tabs button").forEach((b) => {
+      b.setAttribute("aria-current", b.dataset.tab === view.tab);
+      if (b.dataset.tab === "rec") b.textContent = s.finished ? "\uAE30\uB85D(\uC885\uB8CC)" : "\uAE30\uB85D";
+    });
+    if (view.tab === "rec") renderRec2(app, s);
+    else if (view.tab === "stat") renderStat2(app, s);
+    else renderPay2(app, s);
+  }, renderHome2 = function(app) {
+    $("homeBtn").hidden = true;
+    $("tabs").hidden = true;
+    $("title").firstChild.textContent = "\uB2E4\uD2B8 \uAE30\uB85D";
+    $("subtitle").textContent = "\uACBD\uAE30 \uACB0\uACFC\uB97C \uAE30\uB85D\uD558\uACE0 \uC815\uC0B0\uD574\uC694";
+    const list = [...data.sessions].reverse();
+    app.innerHTML = '\n    <section>\n      <h2>\uC0C8\uB85C \uC2DC\uC791</h2>\n      <p class="hint" style="margin:0 0 12px">\uCC38\uAC00\uC790\uB97C \uC815\uD558\uBA74 \uCCAB \uACBD\uAE30\uBD80\uD130 \uBC14\uB85C \uAE30\uB85D\uD560 \uC218 \uC788\uC5B4\uC694.</p>\n      <button class="btn pri wide" id="newS">\uC0C8 \uAE30\uB85D \uC2DC\uC791</button>\n    </section>\n    <section>\n      <h2>\uC9C0\uB09C \uAE30\uB85D <span class="sub">'.concat(list.length, "\uAC1C</span></h2>\n      ").concat(list.length ? '<ul class="hist sessions">'.concat(list.map((s) => {
+      const r = ranked2(s)[0];
+      return '<li><div class="t"><div class="gn">'.concat(esc(s.title), '</div><div class="gm">').concat(s.players.length, "\uBA85 \xB7 ").concat(s.games.length, "\uACBD\uAE30").concat(s.finished ? " \xB7 \uC885\uB8CC" : " \xB7 \uC9C4\uD589 \uC911").concat(r && s.games.length ? " \xB7 1\uC704 ".concat(esc(r.name)) : "", '</div></div>\n        <button class="btn" data-open="').concat(s.id, '">\uC5F4\uAE30</button><button class="btn ghost" data-del="').concat(s.id, '" aria-label="\uC0AD\uC81C">\uC0AD\uC81C</button></li>');
+    }).join(""), "</ul>") : '<p class="empty">\uC544\uC9C1 \uAE30\uB85D\uC774 \uC5C6\uC5B4\uC694</p>', '\n    </section>\n    <section>\n      <details><summary>\uBC31\uC5C5\xB7\uBCF5\uC6D0</summary>\n        <p class="hint">').concat(dbUser ? "\uAE30\uB85D\uC740 \uC774 \uBE0C\uB77C\uC6B0\uC800\uC640 \uB0B4 Claude \uACC4\uC815\uC5D0 \uD568\uAED8 \uC800\uC7A5\uB3FC\uC694." : "\uAE30\uB85D\uC740 \uC774 \uBE0C\uB77C\uC6B0\uC800\uC5D0\uB9CC \uC800\uC7A5\uB3FC\uC694. \uBE0C\uB77C\uC6B0\uC800 \uB370\uC774\uD130\uB97C \uC9C0\uC6B0\uBA74 \uD568\uAED8 \uC9C0\uC6CC\uC838\uC694.", ' \uB530\uB85C \uBCF4\uAD00\uD558\uACE0 \uC2F6\uC73C\uBA74 \uBCF5\uC0AC\uD574 \uB450\uC138\uC694.</p>\n        <div class="row" style="margin:10px 0"><button class="btn" id="bk">\uBC31\uC5C5 \uBCF5\uC0AC</button></div>\n        <label class="f" for="restoreTxt">\uBC31\uC5C5 \uBD99\uC5EC\uB123\uAE30</label>\n        <textarea id="restoreTxt" rows="3" placeholder="\uBCF5\uC0AC\uD574 \uB454 \uBC31\uC5C5 \uB0B4\uC6A9\uC744 \uBD99\uC5EC\uB123\uC5B4\uC694"></textarea>\n        <div class="row" style="margin-top:8px"><button class="btn" id="rs">\uBCF5\uC6D0</button></div>\n      </details>\n    </section>');
+    $("newS").onclick = () => {
+      setup = { players: [{ name: "" }, { name: "" }, { name: "" }, { name: "" }] };
+      view.screen = "setup";
+      render2();
+    };
+    app.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => {
+      data.currentId = b.dataset.open;
+      view = { screen: "session", tab: "rec" };
+      form = null;
+      save2();
+      render2();
+    });
+    app.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => {
+      const s = data.sessions.find((x) => x.id === b.dataset.del);
+      ask2('"'.concat(s.title, '" \uAE30\uB85D\uC744 \uC9C0\uC6B8\uAE4C\uC694? \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC5B4\uC694.'), "\uC9C0\uC6B0\uAE30", () => {
+        data.sessions = data.sessions.filter((x) => x.id !== s.id);
+        data.deleted = [...data.deleted || [], s.id];
+        if (data.currentId === s.id) data.currentId = null;
+        save2();
+        delDb(s.id);
+        render2();
+      });
+    });
+    $("bk").onclick = () => {
+      navigator.clipboard.writeText(JSON.stringify({ sessions: data.sessions })).then(() => toast2("\uBC31\uC5C5\uC744 \uBCF5\uC0AC\uD588\uC5B4\uC694"), () => toast2("\uBCF5\uC0AC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694"));
+    };
+    $("rs").onclick = () => {
+      try {
+        const d = JSON.parse($("restoreTxt").value);
+        if (!Array.isArray(d.sessions)) throw 0;
+        let add = 0;
+        d.sessions.forEach((s) => {
+          if (s && s.id && Array.isArray(s.players) && Array.isArray(s.games) && !data.sessions.some((x) => x.id === s.id)) {
+            data.sessions.push(s);
+            dirty.add(s.id);
+            add++;
+          }
+        });
+        data.sessions.sort((a, b) => a.createdAt - b.createdAt);
+        save2();
+        $("restoreTxt").value = "";
+        toast2("".concat(add, "\uAC1C \uAE30\uB85D\uC744 \uBD88\uB7EC\uC654\uC5B4\uC694"));
+        render2();
+      } catch (e) {
+        toast2("\uBC31\uC5C5 \uB0B4\uC6A9\uC744 \uC77D\uC9C0 \uBABB\uD588\uC5B4\uC694");
+      }
+    };
+  }, defaultNames2 = function(names) {
+    const used = new Set(names.filter(Boolean));
+    const pool = ANIMALS.filter((a) => !used.has(a));
+    return names.map((n) => n || pool.shift() || "\uCC38\uAC00\uC790" + Math.random().toString(36).slice(2, 4));
+  }, renderSetup2 = function(app) {
+    $("homeBtn").hidden = false;
+    $("tabs").hidden = true;
+    $("title").firstChild.textContent = "\uC0C8 \uAE30\uB85D";
+    $("subtitle").textContent = "\uCC38\uAC00\uC790\uB97C \uC815\uD574\uC694";
+    const typed = setup.players.map((p) => p.name.trim());
+    const defs = defaultNames2(typed);
+    app.innerHTML = '\n    <section>\n      <h2>\uCC38\uAC00\uC790 <span class="sub">'.concat(setup.players.length, '\uBA85</span></h2>\n      <p class="hint" style="margin:0 0 6px">\uB2C9\uB124\uC784\uC744 \uBE44\uC6CC \uB450\uBA74 \uB3D9\uBB3C \uC774\uB984\uC744 \uBD99\uC5EC \uB4DC\uB824\uC694.</p>\n      ').concat(setup.players.map((p, i) => '<div class="row" style="margin-top:8px;flex-wrap:nowrap">\n        <input type="text" id="pn'.concat(i, '" maxlength="12" value="').concat(esc(p.name), '" placeholder="').concat(esc(defs[i]), '" aria-label="\uCC38\uAC00\uC790 ').concat(i + 1, '">\n        ').concat(setup.players.length > 2 ? '<button class="btn ghost" data-rm="'.concat(i, '" aria-label="\uBE7C\uAE30">\uBE7C\uAE30</button>') : "", "</div>")).join(""), '\n      <div class="row" style="margin-top:12px">').concat(setup.players.length < 12 ? '<button class="btn" id="addP">\uCC38\uAC00\uC790 \uCD94\uAC00</button>' : "", '</div>\n      <label class="f" for="sTitle">\uAE30\uB85D \uC774\uB984</label>\n      <input type="text" id="sTitle" maxlength="30" value="').concat(esc(setup.title || ""), '" placeholder="').concat(esc(today() + " \uB2E4\uD2B8"), '">\n    </section>');
+    app.querySelectorAll("input[id^=pn]").forEach((el, i) => el.oninput = () => {
+      setup.players[i].name = el.value;
+    });
+    $("sTitle").oninput = (e) => setup.title = e.target.value;
+    app.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => {
+      setup.players.splice(+b.dataset.rm, 1);
+      render2();
+    });
+    if ($("addP")) $("addP").onclick = () => {
+      var _a;
+      setup.players.push({ name: "" });
+      render2();
+      (_a = $("pn" + (setup.players.length - 1))) == null ? void 0 : _a.focus();
+    };
+    sticky2('<button class="btn pri" id="go">\uC2DC\uC791\uD558\uAE30</button>');
+    $("go").onclick = () => {
+      const names = defaultNames2(setup.players.map((p) => p.name.trim()));
+      const dup = names.find((n, i) => names.indexOf(n) !== i);
+      if (dup) return toast2('"'.concat(dup, '" \uC774\uB984\uC774 \uACB9\uCCD0\uC694'));
+      const s = { id: uid(), createdAt: Date.now(), title: (setup.title || "").trim() || today() + " \uB2E4\uD2B8", players: names.map((n) => ({ id: uid(), name: n })), games: [], finished: false, settleTotal: "" };
+      data.sessions.push(s);
+      data.currentId = s.id;
+      view = { screen: "session", tab: "rec" };
+      form = null;
+      setup = null;
+      markDirty2(s);
+      render2();
+    };
+  }, renderRec2 = function(app, s) {
+    if (!form) form = newForm2(s);
+    const f = form, n = s.players.length;
+    const no = f.editing ? s.games.length + 1 : s.games.length + 1;
+    const last = s.games[s.games.length - 1];
+    let pick = "";
+    if (f.mode === "solo") {
+      pick = '<p class="hint" style="margin:0 0 10px">1\uC704\uBD80\uD130 \uC21C\uC11C\uB300\uB85C \uB20C\uB7EC\uC694. '.concat(n > 2 ? "\uAF34\uCC0C \uD55C \uBA85\uB9CC \uB0A8\uC73C\uBA74 \uC790\uB3D9\uC73C\uB85C \uCC44\uC6CC\uC838\uC694." : "", ' \uB2E4\uC2DC \uB204\uB974\uBA74 \uBE60\uC838\uC694.</p>\n      <div class="players">').concat(s.players.map((p) => {
+        let i = f.order.indexOf(p.id);
+        if (i < 0 && f.order.length === n - 1) i = n - 1;
+        const cls = i < 0 ? "" : i === 0 ? "first" : i === n - 1 ? "last" : "mid";
+        const pts = i < 0 ? "" : i === 0 ? "+".concat(Math.abs(f.first)) : i === n - 1 ? "\u2212".concat(Math.abs(f.last)) : "0\uC810";
+        return '<button class="pl on '.concat(cls, '" data-p="').concat(p.id, '"><span class="rk">').concat(i < 0 ? "" : i === n - 1 ? "\uAF34" : i + 1, "</span>").concat(esc(p.name), "<small>").concat(i < 0 ? "\u3000" : (i === n - 1 ? "\uAF34\uCC0C" : i + 1 + "\uC704") + " \xB7 " + pts, "</small></button>");
+      }).join(""), "</div>");
+    } else {
+      const side = (t) => s.players.filter((p) => f.teams[p.id] === t);
+      const st = (t) => f.winner ? f.winner === t ? "win" : "lose" : "";
+      pick = '<p class="hint" style="margin:0 0 10px">\uC774\uB984\uC744 \uB20C\uB7EC \uD300\uC744 \uC62E\uAE30\uACE0, \uC774\uAE34 \uD300\uC744 \uACE8\uB77C\uC694.</p>\n      <div class="teams">'.concat(["A", "B"].map((t) => '<div class="team '.concat(st(t), '"><h3>').concat(t, "\uD300 <em>").concat(f.winner === t ? "\uC2B9 +" + Math.abs(f.first) : f.winner ? "\uD328 \u2212" + Math.abs(f.last) : "", '</em></h3>\n        <div class="tp">').concat(side(t).map((p) => '<button class="chip" data-mv="'.concat(p.id, '">').concat(esc(p.name), "</button>")).join("") || '<span class="hint">\uBE44\uC5B4 \uC788\uC5B4\uC694</span>', '</div>\n        <button class="btn ').concat(f.winner === t ? "ok" : "", ' wide" style="margin-top:10px" data-win="').concat(t, '">').concat(f.winner === t ? "\uC774\uAE34 \uD300 \u2713" : "\uC774 \uD300 \uC2B9\uB9AC", "</button></div>")).join(""), "</div>");
+    }
+    app.innerHTML = "\n    ".concat(f.editing ? '<section style="border-color:var(--red)"><div class="row"><b style="flex:1">'.concat(no - 1 + 1, '\uBC88\uC9F8 \uACBD\uAE30\uB97C \uACE0\uCE58\uB294 \uC911</b><button class="btn ghost" id="cancelEdit">\uC218\uC815 \uCDE8\uC18C</button></div></section>') : "", "\n    <section>\n      <h2>").concat(s.games.length + (f.editing ? 0 : 1), '\uBC88\uC9F8 \uACBD\uAE30</h2>\n      <label class="f">\uAC8C\uC784</label>\n      <div class="chips">').concat(GAMES.map((g) => '<button class="chip" aria-pressed="'.concat(f.game === g, '" data-g="').concat(g, '">').concat(g, "</button>")).join(""), '\n        <button class="chip" aria-pressed="').concat(f.game === "__custom", '" data-g="__custom">\uC9C1\uC811 \uC785\uB825</button></div>\n      ').concat(f.game === "__custom" ? '<input type="text" id="customG" maxlength="20" style="margin-top:8px" value="'.concat(esc(f.custom), '" placeholder="\uAC8C\uC784 \uC774\uB984">') : "", "\n      ").concat(n >= 4 ? '<label class="f">\uBC29\uC2DD</label><div class="chips"><button class="chip" aria-pressed="'.concat(f.mode === "solo", '" data-m="solo">\uAC1C\uC778\uC804</button><button class="chip" aria-pressed="').concat(f.mode === "team", '" data-m="team">\uD300\uC804</button></div>') : "", '\n      <label class="f">\uC774\uBC88 \uACBD\uAE30 \uC810\uC218</label>\n      <div class="pts">\n        <div class="g"><span>').concat(f.mode === "team" ? "\uC774\uAE34 \uD300 \uC0C1\uC810" : "1\uC704 \uC0C1\uC810", '</span><input type="number" inputmode="decimal" id="ptFirst" min="0" step="1" value="').concat(esc(f.first), '"></div>\n        <div class="r"><span>').concat(f.mode === "team" ? "\uC9C4 \uD300 \uBC8C\uC810" : "\uAF34\uCC0C \uBC8C\uC810", '</span><div class="in"><b>\u2212</b><input type="number" inputmode="decimal" id="ptLast" min="0" step="1" value="').concat(esc(f.last), '"></div></div>\n      </div>\n      ').concat(f.mode === "solo" && n > 2 ? '<p class="hint">2\uC704\uBD80\uD130 \uAF34\uCC0C \uC55E\uAE4C\uC9C0\uB294 0\uC810\uC774\uC5D0\uC694.</p>' : "", "\n      ").concat(f.mode === "team" ? '<p class="hint">\uD300\uC6D0\uC740 \uBAA8\uB450 \uAC19\uC740 \uC810\uC218\uB97C \uBC1B\uC544\uC694.</p>' : "", "\n    </section>\n    <section>\n      <h2>").concat(f.mode === "solo" ? "\uC21C\uC704" : "\uD300", ' <span class="sub">').concat(f.mode === "solo" ? "".concat(Math.min(f.order.length, n), "/").concat(n) : "", "</span>").concat(f.mode === "solo" && f.order.length ? '<button class="btn ghost" id="clr" style="min-height:36px">\uB2E4\uC2DC</button>' : "", "</h2>\n      ").concat(pick, '\n    </section>\n    <section id="dkSec"></section>\n    ').concat(miniStanding2(s), "\n    ").concat(last && !f.editing ? "<section><h2>\uB9C8\uC9C0\uB9C9 \uACBD\uAE30</h2>".concat(gameLine2(s, last, s.games.length), '\n      <div class="row" style="margin-top:10px"><button class="btn" id="editLast">\uACE0\uCE58\uAE30</button><button class="btn ghost" id="undoLast">\uCDE8\uC18C\uD558\uAE30</button></div></section>') : "", "\n    ").concat(!f.editing && s.games.length ? '<button class="btn ghost wide" id="finish">\uAE30\uB85D \uC885\uB8CC\uD558\uACE0 \uD1B5\uACC4 \uBCF4\uAE30</button>' : "");
+    app.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => {
+      var _a;
+      f.game = b.dataset.g;
+      render2();
+      if (f.game === "__custom") (_a = $("customG")) == null ? void 0 : _a.focus();
+    });
+    if ($("customG")) $("customG").oninput = (e) => {
+      f.custom = e.target.value;
+    };
+    app.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => {
+      f.mode = b.dataset.m;
+      f.order = [];
+      f.winner = null;
+      render2();
+    });
+    $("ptFirst").oninput = (e) => {
+      f.first = e.target.value;
+      updatePtsOnly2();
+    };
+    $("ptLast").oninput = (e) => {
+      f.last = e.target.value;
+      updatePtsOnly2();
+    };
+    app.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => {
+      const id = b.dataset.p, i = f.order.indexOf(id);
+      if (i >= 0) f.order.splice(i, 1);
+      else if (f.order.length < n) f.order.push(id);
+      render2();
+    });
+    if ($("clr")) $("clr").onclick = () => {
+      f.order = [];
+      render2();
+    };
+    app.querySelectorAll("[data-mv]").forEach((b) => b.onclick = () => {
+      const id = b.dataset.mv;
+      f.teams[id] = f.teams[id] === "A" ? "B" : "A";
+      render2();
+    });
+    app.querySelectorAll("[data-win]").forEach((b) => b.onclick = () => {
+      f.winner = f.winner === b.dataset.win ? null : b.dataset.win;
+      render2();
+    });
+    if ($("cancelEdit")) $("cancelEdit").onclick = () => {
+      s.games.push(f.editing);
+      form = null;
+      markDirty2(s);
+      render2();
+    };
+    if ($("editLast")) $("editLast").onclick = () => {
+      const g = s.games.pop();
+      form = newForm2(s, g);
+      markDirty2(s);
+      render2();
+      window.scrollTo(0, 0);
+    };
+    if ($("undoLast")) $("undoLast").onclick = () => ask2("".concat(s.games.length, "\uBC88\uC9F8 \uACBD\uAE30(").concat(last.name, ") \uAE30\uB85D\uC744 \uC9C0\uC6B8\uAE4C\uC694?"), "\uC9C0\uC6B0\uAE30", () => {
+      s.games.pop();
+      form = null;
+      markDirty2(s);
+      render2();
+      toast2("\uB9C8\uC9C0\uB9C9 \uACBD\uAE30\uB97C \uC9C0\uC6E0\uC5B4\uC694");
+    });
+    if ($("finish")) $("finish").onclick = () => ask2("\uAE30\uB85D\uC744 \uB9C8\uCE58\uACE0 \uD1B5\uACC4\uB85C \uAC08\uAE4C\uC694? \uB098\uC911\uC5D0 \uB2E4\uC2DC \uC5F4 \uC218 \uC788\uC5B4\uC694.", "\uC885\uB8CC", () => {
+      s.finished = true;
+      form = null;
+      view.tab = "stat";
+      markDirty2(s);
+      render2();
+      window.scrollTo(0, 0);
+    });
+    paintDrinks2(s, f);
+    const ok = canSave2(s, f);
+    sticky2('<button class="btn pri" id="saveG" '.concat(ok ? "" : "disabled", ">").concat(f.editing ? "\uACE0\uCE5C \uB0B4\uC6A9 \uC800\uC7A5" : "\uAE30\uB85D\uD558\uACE0 \uB2E4\uC74C \uACBD\uAE30", "</button>"));
+    $("saveG").onclick = () => {
+      if (!canSave2(s, f)) return;
+      if (f.game === "__custom" && !f.custom.trim()) return toast2("\uAC8C\uC784 \uC774\uB984\uC744 \uC801\uC5B4 \uC8FC\uC138\uC694");
+      const g = buildGame2(s, f);
+      s.games.push(g);
+      const wasEdit = !!f.editing;
+      form = newForm2(s);
+      markDirty2(s);
+      render2();
+      window.scrollTo(0, 0);
+      toast2(wasEdit ? "\uACE0\uCE5C \uB0B4\uC6A9\uC744 \uC800\uC7A5\uD588\uC5B4\uC694" : "".concat(s.games.length, "\uBC88\uC9F8 \uACBD\uAE30\uB97C \uAE30\uB85D\uD588\uC5B4\uC694"));
+    };
+  }, paintDrinks2 = function(s, f) {
+    const box = $("dkSec");
+    if (!box) return;
+    if (!f.drinks) f.drinks = {};
+    const names = knownDrinks2();
+    Object.keys(f.drinks).forEach((k) => {
+      if (!names.includes(k)) names.push(k);
+    });
+    const tot = Object.values(f.drinks).reduce((a, b) => a + b, 0);
+    box.innerHTML = '<h2>\uC8FC\uB958 \uC8FC\uBB38 <span class="sub">'.concat(tot ? "\uC774\uBC88 \uACBD\uAE30 " + tot + "\uAC1C" : "\uC120\uD0DD", '</span></h2>\n    <p class="hint" style="margin:0 0 10px">\uC774\uBC88 \uACBD\uAE30\uC5D0 \uC8FC\uBB38\uD55C \uC220\uC744 \uB20C\uB7EC \uAC1C\uC218\uB97C \uC62C\uB824\uC694.</p>\n    <div class="dk">').concat(names.map((k, i) => {
+      const c = f.drinks[k] || 0;
+      return '<div class="dkrow">\n      <b>'.concat(esc(k), '</b><button class="btn" data-dm="').concat(i, '" ').concat(c ? "" : "disabled", ' aria-label="').concat(esc(k), ' \uD558\uB098 \uBE7C\uAE30">\u2212</button><span class="c">').concat(c, '</span><button class="btn" data-dp="').concat(i, '" aria-label="').concat(esc(k), ' \uD558\uB098 \uB354">+</button></div>');
+    }).join(""), '</div>\n    <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input type="text" id="newDk" maxlength="15" placeholder="\uB2E4\uB978 \uC220 \uC774\uB984" value="').concat(esc(f.newDrink || ""), '"><button class="btn" id="addDk">\uCD94\uAC00</button></div>');
+    box.querySelectorAll("[data-dp]").forEach((b) => b.onclick = () => {
+      const k = names[+b.dataset.dp];
+      f.drinks[k] = (f.drinks[k] || 0) + 1;
+      paintDrinks2(s, f);
+    });
+    box.querySelectorAll("[data-dm]").forEach((b) => b.onclick = () => {
+      const k = names[+b.dataset.dm];
+      f.drinks[k] = Math.max(0, (f.drinks[k] || 0) - 1);
+      if (!f.drinks[k]) delete f.drinks[k];
+      paintDrinks2(s, f);
+    });
+    $("newDk").oninput = (e) => {
+      f.newDrink = e.target.value;
+    };
+    const add = () => {
+      const k = (f.newDrink || "").trim();
+      if (!k) return;
+      f.drinks[k] = (f.drinks[k] || 0) + 1;
+      f.newDrink = "";
+      paintDrinks2(s, f);
+    };
+    $("addDk").onclick = add;
+    $("newDk").onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        add();
+      }
+    };
+  }, updatePtsOnly2 = function() {
+  }, miniStanding2 = function(s) {
+    if (!s.games.length) return "";
+    const r = ranked2(s);
+    return '<section><h2>\uC9C0\uAE08 \uD604\uD669 <span class="sub">'.concat(s.games.length, '\uACBD\uAE30</span></h2>\n    <table class="stand"><thead><tr><th>\uC21C\uC704</th><th>\uC774\uB984</th><th>1\uC704\xB7\uC2B9</th><th>\uAF34\uCC0C\xB7\uD328</th><th>\uC810\uC218</th></tr></thead><tbody>\n    ').concat(r.map((p, i) => "<tr><td>".concat(placeOf2(r, i), '</td><td><span class="dot" style="background:').concat(pcolor(s, p.id), '"></span>').concat(esc(p.name), "</td><td>").concat(p.top, "</td><td>").concat(p.bot, '</td><td class="tot ').concat(p.pts > 0 ? "pos" : p.pts < 0 ? "neg" : "", '">').concat(fmt(p.pts), "</td></tr>")).join(""), "\n    </tbody></table></section>");
+  }, gameLine2 = function(s, g, no) {
+    const nm = (pid) => esc(pname(s, pid));
+    let body;
+    if (g.mode === "solo") {
+      body = g.order.map((pid, i) => "".concat(i === 0 ? '<b class="pos">1\uC704</b>' : i === g.order.length - 1 ? '<b class="neg">\uAF34\uCC0C</b>' : i + 1 + "\uC704", " ").concat(nm(pid))).join(" \xB7 ");
+    } else {
+      body = '<b class="pos">\uC2B9</b> '.concat(g.top.map(nm).join("\xB7"), ' &nbsp; <b class="neg">\uD328</b> ').concat(g.bot.map(nm).join("\xB7"));
+    }
+    const dt = drinkText(g.drinks);
+    return '<div class="gn">#'.concat(no, " ").concat(esc(g.name), ' <span class="gm">').concat(g.mode === "team" ? "\uD300\uC804" : "\uAC1C\uC778\uC804", " \xB7 +").concat(g.first, " / \u2212").concat(g.last, "</span></div><div>").concat(body, "</div>").concat(dt ? '<div class="gm">\uC8FC\uB958: '.concat(esc(dt), "</div>") : "");
+  }, renderStat2 = function(app, s) {
+    const r = ranked2(s);
+    if (!s.games.length) {
+      app.innerHTML = '<section><p class="empty">\uC544\uC9C1 \uAE30\uB85D\uD55C \uACBD\uAE30\uAC00 \uC5C6\uC5B4\uC694</p></section>';
+      return;
+    }
+    const best = r[0], worst = r[r.length - 1];
+    const gc = {};
+    s.games.forEach((g) => gc[g.name] = (gc[g.name] || 0) + 1);
+    app.innerHTML = '\n    <div class="hero">\n      <div><span>1\uC704</span><b>'.concat(esc(best.name), "</b><i>").concat(fmt(best.pts), "\uC810</i></div>\n      <div><span>\uAF34\uCC0C</span><b>").concat(esc(worst.name), "</b><i>").concat(fmt(worst.pts), "\uC810</i></div>\n    </div>\n    ").concat(miniStanding2(s), '\n    <section><h2>\uC810\uC218 \uD750\uB984 <span class="sub">\uACBD\uAE30\uB9C8\uB2E4 \uB204\uC801</span></h2>\n      <svg class="trend" id="trend" role="img" aria-label="\uACBD\uAE30\uBCC4 \uB204\uC801 \uC810\uC218"></svg>\n      <div class="legend">').concat(s.players.map((p) => '<span><span class="dot" style="background:'.concat(pcolor(s, p.id), '"></span>').concat(esc(p.name), "</span>")).join(""), '</div>\n    </section>\n    <section><h2>\uAC8C\uC784\uBCC4 <span class="sub">').concat(Object.keys(gc).length, '\uC885\uB958</span></h2>\n      <div class="chips">').concat(Object.entries(gc).map(([k, v]) => '<span class="chip" style="cursor:default;display:inline-flex;align-items:center">'.concat(esc(k), " \xB7 ").concat(v, "</span>")).join(""), "</div>\n    </section>\n    ").concat((() => {
+      const dc = drinkCost2(s);
+      const ent = Object.entries(dc.t);
+      if (!ent.length) return "";
+      const n = ent.reduce((a, [, v]) => a + v, 0);
+      return '<section><h2>\uC8FC\uB958 <span class="sub">\uCD1D '.concat(n, "\uAC1C").concat(dc.missing.length ? "" : " \xB7 " + won(dc.sum), '</span></h2>\n      <div class="chips">').concat(ent.map(([k, v]) => '<span class="chip" style="cursor:default;display:inline-flex;align-items:center">'.concat(esc(k), " \xB7 ").concat(v, "</span>")).join(""), "</div>\n      ").concat(dc.missing.length ? '<p class="hint">\uC815\uC0B0 \uD0ED\uC5D0\uC11C \uAC00\uACA9\uC744 \uB123\uC73C\uBA74 \uAE08\uC561\uC774 \uB098\uC640\uC694.</p>' : "", "</section>");
+    })(), '\n    <section><h2>\uACBD\uAE30 \uAE30\uB85D <span class="sub">\uCD5C\uADFC \uC21C</span></h2>\n      <ul class="hist">').concat(s.games.map((g, i) => "<li>".concat(gameLine2(s, g, i + 1), "</li>")).reverse().join(""), "</ul>\n    </section>\n    ").concat(s.finished ? '<button class="btn ghost wide" id="reopen">\uAE30\uB85D \uB2E4\uC2DC \uC5F4\uAE30</button>' : "");
+    drawTrend2(s);
+    if ($("reopen")) $("reopen").onclick = () => {
+      s.finished = false;
+      view.tab = "rec";
+      form = null;
+      markDirty2(s);
+      render2();
+    };
+  }, drawTrend2 = function(s) {
+    const svg = $("trend");
+    if (!svg) return;
+    const draw = () => {
+      const W = svg.clientWidth || 320, H2 = 220, L = 30, R = 8, T = 10, B = 24;
+      const series = s.players.map((p) => {
+        let c = 0;
+        return [0, ...s.games.map((g) => c += g.points[p.id] || 0)];
+      });
+      const all = [].concat(...series);
+      let mn = Math.min(0, ...all), mx = Math.max(0, ...all);
+      if (mn === mx) {
+        mn -= 1;
+        mx += 1;
+      }
+      const nG = s.games.length;
+      const x = (i) => L + (W - L - R) * (nG ? i / nG : 0), y = (v) => T + (H2 - T - B) * (mx - v) / (mx - mn);
+      let out = '<line x1="'.concat(L, '" x2="').concat(W - R, '" y1="').concat(y(0), '" y2="').concat(y(0), '" stroke="currentColor" stroke-opacity=".35"/>');
+      out += '<text x="'.concat(L - 6, '" y="').concat(y(mx) + 4, '" text-anchor="end">').concat(fmt(mx), '</text><text x="').concat(L - 6, '" y="').concat(y(mn) + 4, '" text-anchor="end">').concat(fmt(mn), '</text><text x="').concat(L - 6, '" y="').concat(y(0) + 4, '" text-anchor="end">0</text>');
+      const step = Math.max(1, Math.ceil(nG / 8));
+      for (let i = step; i <= nG; i += step) out += '<text x="'.concat(x(i), '" y="').concat(H2 - 6, '" text-anchor="middle">').concat(i, "</text>");
+      series.forEach((ser, k) => {
+        const col = COLORS[k % COLORS.length];
+        out += '<polyline fill="none" stroke="'.concat(col, '" stroke-width="2.5" stroke-linejoin="round" points="').concat(ser.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" "), '"/>');
+        out += '<circle cx="'.concat(x(nG), '" cy="').concat(y(ser[nG]), '" r="4" fill="').concat(col, '"/>');
+      });
+      svg.setAttribute("viewBox", "0 0 ".concat(W, " ").concat(H2));
+      svg.style.color = "var(--mute)";
+      svg.innerHTML = out;
+    };
+    draw();
+    if (ro) ro.disconnect();
+    ro = new ResizeObserver(draw);
+    ro.observe(svg);
+  }, renderPay2 = function(app, s) {
+    const dc = drinkCost2(s);
+    const hasDrinks = Object.keys(dc.t).length > 0;
+    if (!s.settleMode) s.settleMode = "manual";
+    const mode = hasDrinks ? s.settleMode : "manual";
+    const total0 = Number(String(s.settleTotal || "").replace(/[^0-9]/g, "")) || 0;
+    app.innerHTML = "\n    ".concat(hasDrinks ? '<section>\n      <h2>\uC8FC\uB958 \uAC00\uACA9 <span class="sub">\uD55C \uAC1C \uAC12</span></h2>\n      <p class="hint" style="margin:0 0 10px">\uD55C \uBC88 \uB123\uC740 \uAC00\uACA9\uC740 \uB2E4\uC74C \uAE30\uB85D\uC5D0\uB3C4 \uADF8\uB300\uB85C \uB0A8\uC544\uC694.</p>\n      <div class="dk">'.concat(Object.entries(dc.t).map(([k, v], i) => {
+      const pr = priceOf2(s, k);
+      return '<div class="prow">\n        <div><b>'.concat(esc(k), '</b> <span class="gm">').concat(v, '\uAC1C</span></div>\n        <input type="tel" inputmode="numeric" data-pr="').concat(i, '" placeholder="\uAC00\uACA9" value="').concat(pr == null ? "" : pr.toLocaleString("ko-KR"), '" aria-label="').concat(esc(k), ' \uD55C \uAC1C \uAC00\uACA9">\n        <span class="sum" id="ps').concat(i, '">').concat(pr == null ? "\u2014" : won(pr * v), "</span></div>");
+    }).join(""), '</div>\n      <div class="row" style="margin-top:12px"><b style="flex:1">\uC8FC\uB958 \uD569\uACC4</b><b class="num" style="font-size:22px" id="dkSum"></b></div>\n    </section>') : "", '\n    <section>\n      <h2>\uC815\uC0B0 <span class="sub">\uCD1D\uC561 \uB098\uB220 \uB0B4\uAE30</span></h2>\n      ').concat(hasDrinks ? '<label class="f">\uC815\uC0B0 \uAE08\uC561</label><div class="chips">\n        <button class="chip" aria-pressed="'.concat(mode === "drinks", '" data-sm="drinks">\uC8FC\uB958 \uD569\uACC4\uB85C</button>\n        <button class="chip" aria-pressed="').concat(mode === "manual", '" data-sm="manual">\uC9C1\uC811 \uC785\uB825</button></div>') : "", '\n      <div id="manualBox" ').concat(mode === "manual" ? "" : "hidden", '>\n        <label class="f" for="tot">\uCD1D\uC561</label>\n        <input type="tel" inputmode="numeric" id="tot" placeholder="\uC608: 100000" value="').concat(total0 ? total0.toLocaleString("ko-KR") : "", '">\n        <div class="chips" style="margin-top:8px">').concat([3e4, 5e4, 1e5].map((v) => '<button class="chip" data-amt="'.concat(v, '">').concat(v / 1e4, "\uB9CC\uC6D0</button>")).join(""), '</div>\n      </div>\n      <p class="hint">1\uC704\uC640 \uC810\uC218 \uCC28\uC774\uB9CC\uD07C \uB098\uB220 \uB0B4\uC694. 1\uC704\uB294 \uB0B4\uC9C0 \uC54A\uACE0, \uAF34\uCC0C\uB294 \uACC4\uC0B0\uD55C \uAE08\uC561\uC774 \uCD1D\uC561\uC758 60%\uB97C \uB118\uC744 \uB54C\uB9CC 60%\uB85C \uC904\uC5EC\uC694. \uC904\uC778 \uBAAB\uC740 1\uC704\uB97C \uBE80 \uB098\uBA38\uC9C0\uAC00 \uC810\uC218 \uCC28\uC774\uB300\uB85C \uB098\uB220\uC694. 100\uC6D0 \uB2E8\uC704\uB85C \uB9DE\uCDC4\uC5B4\uC694.</p>\n    </section>\n    <section id="payOut"></section>');
+    const keys = Object.keys(dc.t);
+    app.querySelectorAll("[data-pr]").forEach((el) => {
+      const k = keys[+el.dataset.pr];
+      el.oninput = () => {
+        const v = el.value.replace(/[^0-9]/g, "");
+        s.prices = s.prices || {};
+        data.drinkPrices = data.drinkPrices || {};
+        if (v === "") {
+          delete s.prices[k];
+        } else {
+          s.prices[k] = Number(v);
+          data.drinkPrices[k] = Number(v);
+        }
+        const pr = priceOf2(s, k);
+        $("ps" + el.dataset.pr).textContent = pr == null ? "\u2014" : won(pr * dc.t[k]);
+        markDirty2(s);
+        paintSum2(s);
+        paintPay2(s);
+      };
+      el.onblur = () => {
+        const pr = priceOf2(s, k);
+        el.value = pr == null ? "" : pr.toLocaleString("ko-KR");
+      };
+    });
+    app.querySelectorAll("[data-sm]").forEach((b) => b.onclick = () => {
+      s.settleMode = b.dataset.sm;
+      markDirty2(s);
+      render2();
+    });
+    const inp = $("tot");
+    inp.oninput = () => {
+      const v = inp.value.replace(/[^0-9]/g, "");
+      s.settleTotal = v;
+      markDirty2(s);
+      paintPay2(s);
+    };
+    inp.onblur = () => {
+      const v = Number(s.settleTotal) || 0;
+      inp.value = v ? v.toLocaleString("ko-KR") : "";
+    };
+    app.querySelectorAll("[data-amt]").forEach((b) => b.onclick = () => {
+      s.settleTotal = b.dataset.amt;
+      markDirty2(s);
+      inp.value = Number(b.dataset.amt).toLocaleString("ko-KR");
+      paintPay2(s);
+    });
+    paintSum2(s);
+    paintPay2(s);
+  }, paintSum2 = function(s) {
+    const e = $("dkSum");
+    if (!e) return;
+    const dc = drinkCost2(s);
+    e.textContent = won(dc.sum) + (dc.missing.length ? " (\uAC00\uACA9 \uC5C6\uC74C ".concat(dc.missing.length, "\uAC1C)") : "");
+  }, settleAmount2 = function(s) {
+    const dc = drinkCost2(s);
+    if (Object.keys(dc.t).length && s.settleMode === "drinks") return { total: Math.round(dc.sum), drinks: true, missing: dc.missing };
+    return { total: Number(String(s.settleTotal || "").replace(/[^0-9]/g, "")) || 0, drinks: false, missing: [] };
+  }, paintPay2 = function(s) {
+    const box = $("payOut");
+    if (!box) return;
+    const r = ranked2(s);
+    const amt = settleAmount2(s), total = amt.total;
+    const shares = total && r.length ? window.settle(r.map((p) => p.pts), total) : r.map(() => 0);
+    const maxShare = Math.max(1, ...shares);
+    box.innerHTML = '<h2>\uB0BC \uAE08\uC561 <span class="sub">'.concat(amt.drinks ? "\uC8FC\uB958 \uD569\uACC4 " + won(total) : s.games.length + "\uACBD\uAE30 \uAE30\uC900", "</span></h2>\n      ").concat(amt.missing.length ? '<p class="hint" style="margin:0 0 10px">'.concat(esc(amt.missing.join(", ")), " \uAC00\uACA9\uC744 \uB123\uC73C\uBA74 \uD569\uACC4\uC5D0 \uB4E4\uC5B4\uAC00\uC694.</p>") : "", "\n      ").concat(!s.games.length ? '<p class="empty">\uACBD\uAE30\uB97C \uAE30\uB85D\uD558\uBA74 \uACC4\uC0B0\uB3FC\uC694</p>' : '<div class="pay">'.concat(r.map((p, i) => '<div class="payrow">\n        <div class="nm">'.concat(placeOf2(r, i), "\uC704 ").concat(esc(p.name), "<small>").concat(fmt(p.pts), '\uC810</small></div><b class="').concat(shares[i] ? "neg" : "pos", '">').concat(total ? won(shares[i]) : "\u2014", '</b>\n        <div class="bar"><i style="width:').concat(total ? (shares[i] / maxShare * 100).toFixed(1) : 0, '%"></i></div></div>')).join(""), "</div>\n        ").concat(total ? '<div class="row" style="margin-top:14px"><b style="flex:1">\uD569\uACC4 '.concat(won(shares.reduce((a, b) => a + b, 0)), '</b><button class="btn" id="copyPay">\uACB0\uACFC \uBCF5\uC0AC</button></div>') : '<p class="hint">'.concat(amt.drinks ? "\uC8FC\uB958 \uAC00\uACA9\uC744 \uB123\uC73C\uBA74 \uACC4\uC0B0\uB3FC\uC694." : "\uCD1D\uC561\uC744 \uB123\uC73C\uBA74 \uACC4\uC0B0\uB3FC\uC694.", "</p>")));
+    if ($("copyPay")) $("copyPay").onclick = () => {
+      const dt = drinkText(drinkCost2(s).t);
+      const txt = "".concat(s.title, " \uC815\uC0B0 (\uCD1D ").concat(won(total)).concat(amt.drinks ? ", \uC8FC\uB958 \uD569\uACC4" : "", ")\n") + (amt.drinks && dt ? "\uC8FC\uB958: ".concat(dt, "\n") : "") + r.map((p, i) => "".concat(placeOf2(r, i), "\uC704 ").concat(p.name, " ").concat(fmt(p.pts), "\uC810: ").concat(won(shares[i]))).join("\n");
+      navigator.clipboard.writeText(txt).then(() => toast2("\uC815\uC0B0 \uACB0\uACFC\uB97C \uBCF5\uC0AC\uD588\uC5B4\uC694"), () => toast2("\uBCF5\uC0AC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694"));
+    };
+  }, sticky2 = function(html) {
+    $("stickyIn").innerHTML = html;
+    $("sticky").hidden = false;
+  }, toast2 = function(t) {
+    const e = $("toast");
+    e.textContent = t;
+    e.classList.add("show");
+    clearTimeout(toastT);
+    toastT = setTimeout(() => e.classList.remove("show"), 1800);
+  }, ask2 = function(text, yes, fn) {
+    $("mText").textContent = text;
+    $("mYes").textContent = yes;
+    $("modal").hidden = false;
+    $("mYes").focus();
+    $("mYes").onclick = () => {
+      $("modal").hidden = true;
+      fn();
+    };
+    $("mNo").onclick = () => {
+      $("modal").hidden = true;
+    };
+  }, start2 = function(hot) {
+    checkStorage2();
+    loadLocal2();
+    if (hot && hot.view) {
+      view = hot.view;
+      form = hot.form || null;
+      setup = hot.setup || null;
+    } else if (cur() && !cur().finished) view = { screen: "session", tab: "rec" };
+    render2();
+    initDb();
+  };
+  var checkStorage = checkStorage2, loadLocal = loadLocal2, save = save2, markDirty = markDirty2, knownDrinks = knownDrinks2, drinkTotals = drinkTotals2, priceOf = priceOf2, drinkCost = drinkCost2, totals = totals2, ranked = ranked2, placeOf = placeOf2, newForm = newForm2, gameName = gameName2, canSave = canSave2, buildGame = buildGame2, render = render2, renderHome = renderHome2, defaultNames = defaultNames2, renderSetup = renderSetup2, renderRec = renderRec2, paintDrinks = paintDrinks2, updatePtsOnly = updatePtsOnly2, miniStanding = miniStanding2, gameLine = gameLine2, renderStat = renderStat2, drawTrend = drawTrend2, renderPay = renderPay2, paintSum = paintSum2, settleAmount = settleAmount2, paintPay = paintPay2, sticky = sticky2, toast = toast2, ask = ask2, start = start2;
+  const KEY = "dartScore.v1";
+  window.addEventListener("error", (e) => {
+    const b = document.getElementById("boot");
+    if (b) b.innerHTML = '<h2>\uC571\uC744 \uC5F4\uC9C0 \uBABB\uD588\uC5B4\uC694</h2><p class="hint" style="margin:0">\uC774 \uBE0C\uB77C\uC6B0\uC800\uC5D0\uC11C \uC624\uB958\uAC00 \uB0AC\uC5B4\uC694. \uCD5C\uC2E0 Chrome\uC774\uB098 Safari\uB85C \uC5F4\uC5B4 \uC8FC\uC138\uC694.</p><p class="hint">' + String(e.message || "").replace(/[&<>]/g, "") + "</p>";
+  });
+  const GAMES = ["501", "301", "Cricket", "Count-up", "Half-it", "Shanghai"];
+  const ANIMALS = ["\uD638\uB791\uC774", "\uC5EC\uC6B0", "\uACF0", "\uD1A0\uB07C", "\uB291\uB300", "\uD3AD\uADC4", "\uC218\uB2EC", "\uD310\uB2E4", "\uACE0\uB798", "\uBD80\uC5C9\uC774", "\uB2E4\uB78C\uC950", "\uC0AC\uC2B4"];
+  const DRINKS = ["\uB9E5\uC8FC", "\uC544\uADF8\uC640\uBC24", "\uC7AD\uCF55"];
+  const COLORS = ["#d42a2f", "#1d8a4b", "#2f6fd4", "#e08a00", "#8a3ad4", "#00a3a3", "#c2185b", "#6d6d6d", "#795548", "#5c8f00", "#ff6f61", "#3949ab"];
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const fmt = (n) => (n > 0 ? "+" : "") + Math.round(n * 100) / 100;
+  const won = (n) => Math.round(n).toLocaleString("ko-KR") + "\uC6D0";
+  const today = () => {
+    const d = /* @__PURE__ */ new Date();
+    return "".concat(d.getFullYear(), ".").concat(d.getMonth() + 1, ".").concat(d.getDate());
+  };
+  let data = { sessions: [], currentId: null };
+  let view = { screen: "home", tab: "rec" };
+  let form = null;
+  let setup = null;
+  let storageOk = true;
+  let dbApi = null, dbUser = null, syncTimer = null;
+  const dirty = /* @__PURE__ */ new Set();
+  async function pushDb() {
+    const ids = [...dirty];
+    dirty.clear();
+    for (const id of ids) {
+      const s = data.sessions.find((x) => x.id === id);
+      try {
+        if (s) await dbApi.doc("data/users/".concat(dbUser, "/s_").concat(id)).set(JSON.parse(JSON.stringify(s)));
+      } catch (e) {
+        dirty.add(id);
+      }
+    }
+  }
+  async function delDb(id) {
+    if (dbApi && dbUser) {
+      try {
+        await dbApi.doc("data/users/".concat(dbUser, "/s_").concat(id)).delete();
+      } catch (e) {
+      }
+    }
+  }
+  async function initDb() {
+    var _a, _b, _c, _d;
+    try {
+      const db = await ((_b = (_a = window.claude) == null ? void 0 : _a.use) == null ? void 0 : _b.call(_a, "db"));
+      const user = await ((_d = (_c = window.claude) == null ? void 0 : _c.use) == null ? void 0 : _d.call(_c, "user"));
+      if (!db || !user) return;
+      const id = await user.id();
+      if (!id) return;
+      dbApi = db;
+      dbUser = id;
+      const snap = await db.collection("data/users/".concat(id)).get();
+      let changed = false;
+      const deleted = new Set(data.deleted || []);
+      for (const d of snap.docs || []) {
+        const s = d.data();
+        if (!s || !s.id || deleted.has(s.id)) continue;
+        const mine = data.sessions.find((x) => x.id === s.id);
+        for (const [k, v] of Object.entries(s.prices || {})) {
+          data.drinkPrices = data.drinkPrices || {};
+          if (data.drinkPrices[k] == null) {
+            data.drinkPrices[k] = v;
+            changed = true;
+          }
+        }
+        if (!mine) {
+          data.sessions.push(s);
+          changed = true;
+        } else if ((s.updatedAt || 0) > (mine.updatedAt || 0)) {
+          Object.assign(mine, s);
+          changed = true;
+        }
+      }
+      const remote = new Set((snap.docs || []).map((d) => {
+        var _a2;
+        return (_a2 = d.data()) == null ? void 0 : _a2.id;
+      }));
+      data.sessions.forEach((s) => {
+        if (!remote.has(s.id)) dirty.add(s.id);
+      });
+      if (!form && view.screen === "home") render2();
+      if (changed) {
+        data.sessions.sort((a, b) => a.createdAt - b.createdAt);
+        try {
+          localStorage.setItem(KEY, JSON.stringify(data));
+        } catch (e) {
+        }
+        if (!form) render2();
+      }
+      if (dirty.size) pushDb();
+    } catch (e) {
+    }
+  }
+  const cur = () => data.sessions.find((s) => s.id === data.currentId);
+  const pname = (s, pid) => {
+    var _a, _b;
+    return (_b = (_a = s.players.find((p) => p.id === pid)) == null ? void 0 : _a.name) != null ? _b : "?";
+  };
+  const pcolor = (s, pid) => COLORS[s.players.findIndex((p) => p.id === pid) % COLORS.length];
+  const drinkText = (d) => Object.entries(d || {}).filter(([, v]) => v > 0).map(([k, v]) => "".concat(k, " ").concat(v)).join(", ");
+  let ro = null;
+  let toastT;
+  $("homeBtn").onclick = () => {
+    view = { screen: "home", tab: "rec" };
+    form = null;
+    setup = null;
+    render2();
+    window.scrollTo(0, 0);
+  };
+  $("tabs").onclick = (e) => {
+    const b = e.target.closest("[data-tab]");
+    if (!b) return;
+    view.tab = b.dataset.tab;
+    render2();
+    window.scrollTo(0, 0);
+  };
+  let started = false;
+  const boot = (hot) => {
+    if (started) return;
+    started = true;
+    try {
+      start2(hot || {});
+    } catch (e) {
+      started = false;
+      view = { screen: "home", tab: "rec" };
+      form = null;
+      setup = null;
+      try {
+        render2();
+      } catch (e2) {
+        throw e;
+      }
+    }
+  };
+  const H = window.claude && window.claude.hot;
+  try {
+    if (H && H.snapshot) H.snapshot(() => ({ view, form, setup }));
+  } catch (e) {
+  }
+  if (H && H.ready) {
+    try {
+      H.ready(boot);
+    } catch (e) {
+    }
+    setTimeout(() => boot({}), 1500);
+  } else boot(H && H.data || {});
+}
+</script>
+</body>
+</html>
